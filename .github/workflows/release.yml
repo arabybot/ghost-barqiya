@@ -1,0 +1,26 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: The version of the theme is the name of the release
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$version" = "$GITHUB_REF_NAME"; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: bash build.sh
+      - run: npx --yes gscan --verbose -z dist/barqiya.zip
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$VERSION" dist/barqiya.zip --target "$GITHUB_SHA" --title "Barqiya ${VERSION#v}" --notes "$(awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +3)"
