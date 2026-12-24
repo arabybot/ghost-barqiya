@@ -36,12 +36,19 @@ jobs:
       - name: Read them in a browser
         run: |
           pip install --quiet playwright
-          python -m playwright install --with-deps chromium > /dev/null
+          python -m playwright install --with-deps chromium firefox webkit > /dev/null
           set -o pipefail
           python tests/site.py /tmp/shots 2>&1 | tee /tmp/shots/report.txt
       - name: The still copy for the demo
         if: always() && matrix.shots
         run: python tests/export.py /tmp/shots/site 2>&1 | tee /tmp/shots/export.txt
+      - name: The markup of every page
+        if: always() && matrix.shots
+        continue-on-error: true
+        run: |
+          npm install --silent --no-save --prefix /tmp/vnu vnu-jar
+          java -jar /tmp/vnu/node_modules/vnu-jar/build/dist/vnu.jar --errors-only --skip-non-html /tmp/shots/site 2>&1 | sed 's#"file:/tmp/shots/site##' | sort | uniq > /tmp/shots/markup.txt || true
+          grep -c . /tmp/shots/markup.txt; sed 's/^[^ ]* //' /tmp/shots/markup.txt | sort | uniq -c | sort -rn | head -30
       - name: What Ghost wrote
         if: failure()
         run: docker logs --tail 60 barqiya-ar; docker logs --tail 30 barqiya-en
